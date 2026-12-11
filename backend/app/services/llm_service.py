@@ -39,7 +39,7 @@ def generate_sql(question: str, schema: str | None = None) -> str:
         if "429" in error_str or "quota" in error_str.lower():
             raise RuntimeError(
                 f"Gemini quota exceeded for model '{GEMINI_MODEL}'. "
-                "Change GEMINI_MODEL in .env (e.g. gemini-1.5-pro) or rotate GEMINI_API_KEY."
+                "Change GEMINI_MODEL in .env (e.g. gemini-2.5-pro) or rotate GEMINI_API_KEY."
             )
         if "401" in error_str or "api_key" in error_str.lower():
             raise RuntimeError("Invalid GEMINI_API_KEY. Check your .env file.")
