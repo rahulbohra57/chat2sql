@@ -1,124 +1,73 @@
-# Chat2SQL — AI SQL Analyst
+# Chat2SQL
 
-* **Live App:** [https://chat2sql-frontend.onrender.com](https://chat2sql-frontend.onrender.com)
-* **API:** [https://chat2sql-ctjb.onrender.com](https://chat2sql-ctjb.onrender.com)
-* **For testing:**
-  - id: admin
-  - password: admin@123
+**Ask a database a question in plain English and get the answer as a table, a chart and the SQL behind it.**
 
-Ask questions about your PostgreSQL database in plain English. Powered by Google Gemini, FastAPI, and Next.js.
+**[Try the live app](https://chat2sql-frontend.onrender.com)** (user `admin`, password `admin@123`, sample data only). It runs on free hosting, so the first load can take up to a minute.
 
----
+## Why I built it
 
-## What It Does
+People who need answers from a database often can't write SQL, so they wait for someone who can. Chat2SQL lets them ask directly, and shows the query so an analyst can check it.
 
-Type a question like *"Show top 5 employees by salary"* and the system:
+For example:
 
-1. Introspects your database schema automatically
-2. Sends the schema + your question to Gemini AI
-3. Generates a valid PostgreSQL query
-4. Executes it safely against the database
-5. Returns results as a table + bar chart
-6. Shows the generated SQL below the results
+- *Which product has the highest rating?*
+- *Show average salary by job title*
+- *Which course has the most students enrolled?*
 
-<img width="1536" height="1024" alt="chat2sql" src="https://github.com/user-attachments/assets/a83f4e5e-cd2c-4870-a914-4d59bbd2befd" />
+## How it works
 
----
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| Frontend | Next.js 16, TypeScript, Recharts |
-| Backend | FastAPI, Python 3.11, SQLAlchemy |
-| Database | Supabase PostgreSQL |
-| AI | Google Gemini (configurable model) |
-| Deployment | Render |
-
----
-
-## Features
-
-- Natural language → SQL via Gemini AI
-- Schema browser — visual sidebar showing all schemas, tables, and columns
-- Schema switcher — query `hr`, `ecommerce`, `school`, or all at once
-- Auto-discovers schemas — add new schemas and they appear instantly, no config needed
-- Bar chart visualization — auto-generated when results have a label + numeric column
-- SQL transparency — generated query shown below results
-- Security — blocks `DELETE`, `UPDATE`, `DROP`, `INSERT`, `TRUNCATE`, `ALTER`; results capped at 500 rows
-- Configurable AI model — swap Gemini model in `.env` without touching code
-
----
-
-## Sample Schemas (Pre-loaded)
-
-| Schema | Tables |
-|--------|--------|
-| `hr` | employees, departments, jobs, locations, countries, regions, job_history |
-| `ecommerce` | customers, products, categories, orders, order_items, reviews |
-| `school` | students, teachers, courses, departments, enrollments, grades |
-
-### Example Questions to Try
-
-```
-hr schema
-  Who earns the highest salary?
-  List all employees in the Sales department
-  Which department has the most employees?
-  Show average salary by job title
-
-ecommerce schema
-  Which product has the highest rating?
-  Show top 5 customers by total order amount
-  What is the revenue by product category?
-  List all pending orders
-
-school schema
-  Which student has the highest average marks?
-  Show course enrollment counts
-  List all teachers and their departments
-  Which course has the most students enrolled?
+```mermaid
+flowchart LR
+    Q[Question] --> API[FastAPI]
+    DB[(PostgreSQL)] -- table and column names --> API
+    API --> G[Gemini writes SQL]
+    G --> C{Read-only?}
+    C -- no --> X[Blocked]
+    C -- yes --> R[Run query]
+    R --> O[Table, chart and SQL]
 ```
 
----
+1. The backend reads the database structure, so new tables work without any setup.
+2. Gemini gets that structure with the question and writes a PostgreSQL query.
+3. A check blocks any query containing words such as `DELETE`, `UPDATE` or `DROP`.
+4. The query runs with a 30-second limit and returns at most 500 rows.
+5. Results with a label and a number are also drawn as a bar chart.
 
-## Project Structure
+## Tech stack
 
+| Part | Tools |
+|---|---|
+| Frontend | Next.js, TypeScript, Recharts |
+| Backend | Python, FastAPI, SQLAlchemy |
+| AI | Google Gemini 2.5 Flash |
+| Database | PostgreSQL on Supabase, with sample HR, shop and school data |
+| Hosting | Render |
+
+## Run it locally
+
+You need Python 3.11, Node.js, a PostgreSQL database and a Gemini API key. `seed.sql` deletes and recreates its sample schemas, so load it into an empty database.
+
+```bash
+git clone https://github.com/rahulbohra57/chat2sql.git
+cd chat2sql
+psql "$DATABASE_URL" -f seed.sql
+
+# Backend
+cp .env.example backend/.env    # then add your own values
+cd backend
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+
+# Frontend, in a second terminal
+cd frontend
+npm install
+npm run dev
 ```
-chat2sql/
-├── backend/
-│   ├── app/
-│   │   ├── main.py               # FastAPI app + CORS
-│   │   ├── config.py             # Environment variables
-│   │   ├── database.py           # SQLAlchemy + schema introspection
-│   │   ├── schemas.py            # Pydantic models
-│   │   ├── routes/query.py       # POST /query  GET /schemas
-│   │   └── services/
-│   │       ├── llm_service.py    # Gemini → SQL
-│   │       ├── sql_service.py    # Safe SQL execution
-│   │       └── chart_service.py  # Chart data transform
-│   ├── requirements.txt
-│   └── Dockerfile
-├── frontend/
-│   ├── app/
-│   │   ├── page.tsx              # Main page
-│   │   ├── globals.css           # Styles
-│   │   └── components/
-│   │       ├── ChatBox.tsx       # Query input + results
-│   │       ├── SchemaPanel.tsx   # Schema browser sidebar
-│   │       ├── ResultsTable.tsx  # Data table
-│   │       └── ChartView.tsx     # Bar chart
-│   └── lib/api.ts                # API client
-├── seed.sql                      # Demo schema + data
-├── render.yaml                   # Render deployment config
-└── .env.example                  # Environment variable template
-```
 
----
+Then open http://localhost:3000.
 
-## Security
+## Next steps
 
-- Destructive SQL is blocked at the service layer before reaching the database
-- Query results are capped at 500 rows
-- API keys are environment-variable only — never hardcoded or committed
-- CORS configured on the backend
+- Connect through a read-only database user, as a second layer of protection behind the keyword check
+- Move sign-in to the backend
+- Measure accuracy on a fixed set of test questions
